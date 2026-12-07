@@ -1,0 +1,9 @@
+const tg = window.Telegram.WebApp;
+tg.ready(); // сообщаем Telegram, что приложение готово
+
+// Получить данные пользователя
+const user = tg.initDataUnsafe?.user;
+console.log(user.id, user.first_name);
+
+// Расширить на весь экран
+tg.expand();
