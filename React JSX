@@ -1,0 +1,77 @@
+import { useState, useEffect } from 'react';
+
+function CrashGame({ tg }) {
+  const [multiplier, setMultiplier] = useState(1.00);
+  const [bet, setBet] = useState(10);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [crashed, setCrashed] = useState(false);
+
+  const startGame = async () => {
+    setIsPlaying(true);
+    setCrashed(false);
+    setMultiplier(1.00);
+
+    // Отправляем ставку на сервер
+    const res = await fetch('https://your-server.com/api/crash/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: tg.initDataUnsafe.user.id, bet })
+    });
+    const { gameId } = await res.json();
+
+    // Получаем множители в реальном времени (WebSocket)
+    const ws = new WebSocket('wss://your-server.com/ws/crash/' + gameId);
+    ws.onmessage = (msg) => {
+      const data = JSON.parse(msg.data);
+      setMultiplier(data.multiplier);
+      if (data.crashed) {
+        setCrashed(true);
+        setIsPlaying(false);
+        tg.HapticFeedback.impactOccurred('heavy'); // вибрация
+      }
+    };
+  };
+
+  const cashOut = async () => {
+    const res = await fetch('https://your-server.com/api/crash/cashout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: tg.initDataUnsafe.user.id })
+    });
+    const { winAmount } = await res.json();
+    tg.showAlert(`Ты выиграл ${winAmount}₽!`);
+    setIsPlaying(false);
+  };
+
+  return (
+    <div style={{ textAlign: 'center', padding: '20px' }}>
+      <h1>🚀 Crash</h1>
+      <div style={{ fontSize: '3em', color: crashed ? 'red' : '#4CAF50' }}>
+        {multiplier.toFixed(2)}x
+      </div>
+      {!isPlaying ? (
+        <div>
+          <input type="number" value={bet} onChange={e => setBet(+e.target.value)}
+                 style={{ fontSize: '1.2em', width: '100px', margin: '10px' }} />
+          <br />
+          <button onClick={startGame} style={btnStyle}>Играть</button>
+        </div>
+      ) : (
+        <button onClick={cashOut} style={{ ...btnStyle, background: '#FF9800' }}
+                disabled={crashed}>
+          Забрать ({multiplier.toFixed(2)}x)
+        </button>
+      )}
+    </div>
+  );
+}
+
+const btnStyle = {
+  padding: '12px 30px',
+  fontSize: '1.2em',
+  border: 'none',
+  borderRadius: '8px',
+  color: '#fff',
+  cursor: 'pointer',
+  marginTop: '20px'
+};
